@@ -144,6 +144,31 @@ h2 .ic,.hero .ic,.logo{animation:pop .7s cubic-bezier(.3,1.5,.5,1) .15s both}
  .ov{align-items:center}.dlg{border-radius:26px}
 }
 @media (min-width:1300px){.cols{grid-template-columns:repeat(3,1fr)}}
+.pick{display:flex;align-items:center;gap:14px;width:100%;text-align:start;min-height:66px;padding:10px 14px;margin-bottom:10px;border-radius:20px;border:2px solid rgba(0,87,184,.2);background:rgba(255,255,255,.85);font-size:18px;cursor:pointer;transition:.2s}
+.pick:active{transform:scale(.97)}
+.pick .pn{width:44px;height:44px;border-radius:50%;border:2.5px dashed rgba(0,87,184,.4);flex:none;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff}
+.pick.on{border-color:var(--blue);background:rgba(42,157,244,.22)}
+.pick.on .pn{background:var(--blue);border:0;animation:pop .4s cubic-bezier(.3,1.5,.5,1)}
+.btn.big{min-height:52px;font-size:18px;padding:10px 26px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:14px;cursor:zoom-in;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,60,140,.2)}
+.chips{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.chip{border:1.5px solid rgba(0,87,184,.3);background:rgba(255,255,255,.75);border-radius:99px;padding:5px 18px;font-weight:700;cursor:pointer;color:var(--blue)}
+.chip.on{background:var(--blue);color:#fff}
+.reply{background:rgba(42,157,244,.2);border-radius:14px;padding:8px 12px;margin-top:8px;font-size:15px}
+.box.unread{border:2px solid var(--blue2);background:rgba(255,255,255,.85)}
+.st-open{background:#ffe3e3;color:#b3121c}.st-working{background:#fff0c2;color:#8a5a00}.st-done{background:#d8f5e3;color:#16743d}
+.bd{display:none;position:absolute;top:2px;left:50%;margin-left:8px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font:700 11px/18px 'Cairo';font-style:normal;text-align:center;padding:0 4px}
+.tabs button,.nav button,.mbtn{position:relative}
+.mbtn{font-size:19px!important;padding:3px 12px!important}
+.mbtn .bd{top:-5px;left:-3px;margin:0}
+.nav .bd{left:14px;top:50%;margin:-9px 0 0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px 8px;border-radius:22px;border:1px solid #fff;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 8px 28px rgba(0,70,160,.13);font-weight:700;font-size:17px;cursor:pointer;animation:up .5s both}
+.tile .ic{font-size:38px}
+.dq{padding:10px 0;border-bottom:1px solid #ffffffaa}
+.yn{flex:1;min-height:52px;border-radius:16px;border:2px solid rgba(0,87,184,.25);background:rgba(255,255,255,.85);font-size:19px;font-weight:700;cursor:pointer}
+.yn.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 </style>
 </head>
 <body>
@@ -161,9 +186,34 @@ const fd=s=>String(s??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d
 const money=n=>Number(n||0).toLocaleString('ar-EG')+' ج';
 const dt=d=>d?new Date(d).toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'}):'';
 const mail=p=>'p'+p+'@gmail.com', pw=p=>p+'-kwt26';
+const today=()=>new Date().toLocaleDateString('en-CA');
+const daysAgo=i=>{const d=new Date();d.setDate(d.getDate()-i);return d.toLocaleDateString('en-CA')};
+const answered=()=>S.da.some(a=>a.user_id===S.me.id&&a.day===today());
+const tm=d=>new Date(d).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+async function shrink(f,max=1280){
+ const b=await createImageBitmap(f).catch(()=>null);if(!b)return f;
+ const k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);
+ c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise(r=>c.toBlob(x=>r(x||f),'image/jpeg',.8));
+}
+async function upload(bucket,files,prefix){
+ const out=[];
+ for(const f of files){const path=prefix+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+  const{error}=await sb.storage.from(bucket).upload(path,await shrink(f),{contentType:'image/jpeg'});if(error)throw error;out.push(path)}
+ return out;
+}
+async function sign(){
+ const need={invoices:[],reports:[]};
+ S.ex.forEach(e=>(e.photos||[]).forEach(x=>!S.urls[x]&&need.invoices.push(x)));
+ [...S.rp,...S.da].forEach(r=>(r.photos||[]).forEach(x=>!S.urls[x]&&need.reports.push(x)));
+ for(const b in need){if(!need[b].length)continue;
+  const{data}=await sb.storage.from(b).createSignedUrls(need[b],7200);(data||[]).forEach(d=>{if(d.signedUrl)S.urls[d.path]=d.signedUrl})}
+}
+const thumbs=ph=>(ph||[]).length?`<div class="thumbs">${ph.map(x=>S.urls[x]?`<img loading="lazy" src="${S.urls[x]}" onclick="viewImg(this.src)">`:'').join('')}</div>`:'';
+function viewImg(u){$('modal').innerHTML=`<div class="ov" style="align-items:center" onclick="closeM()"><img src="${u}" style="max-width:96vw;max-height:90vh;border-radius:16px;animation:pop .35s both"></div>`}
+const nApt=v=>fd(v).replace(/^0+(?=\d)/,'');
 const q=async p=>{const{data,error}=await p;if(error)throw error;return data};
 function toast(m){$('toast').innerHTML='<span>'+esc(m)+'</span>';setTimeout(()=>$('toast').innerHTML='',3000)}
-let S={},tab='home',order=[];
+let S={},tab='home',pick=[];
 
 /* ---------- الدخول والتسجيل ---------- */
 function authView(mode){
@@ -189,16 +239,18 @@ async function doLogin(){
  boot();
 }
 async function doReg(){
- const name=$('a_name').value.trim().replace(/\s+/g,' '),p=fd($('a_phone').value),pin=fd($('a_pin').value),apt=fd($('a_apt').value);
+ const name=$('a_name').value.trim().replace(/\s+/g,' '),p=fd($('a_phone').value),pin=fd($('a_pin').value),apt=nApt($('a_apt').value);
  if(!/^[\u0600-\u06FF ]{3,}$/.test(name)||name.split(' ').length<2)return aerr('اكتب الاسم بالعربي (اسمين على الأقل)');
  if(!/^01[0125]\d{8}$/.test(p))return aerr('رقم الموبايل لازم 11 رقم ويبدأ بـ 01');
  if(!apt)return aerr('اكتب رقم الشقة');
  if(!/^\d{4}$/.test(pin))return aerr('الرقم السري 4 أرقام');
+ const{data:tk}=await sb.rpc('apt_taken',{a:apt});
+ if(tk)return aerr('شقة رقم '+apt+' مسجلة بالفعل على ساكن آخر. لو دي شقتك كلّم إدارة البرج');
  const{data,error}=await sb.auth.signUp({email:mail(p),password:pw(pin)});
  if(error)return aerr(/registered|exists/i.test(error.message)?'الرقم ده مسجل قبل كده، ادخل من تبويب دخول':error.message);
  if(!data.session)return aerr('لازم تقفل Confirm email من إعدادات Supabase Auth');
  const{error:e2}=await sb.from('profiles').insert({id:data.user.id,name,phone:p,floor:+$('a_floor').value,apt,gender:$('a_g').value});
- if(e2){await sb.auth.signOut();return aerr(/duplicate/i.test(e2.message)?'الرقم ده مسجل قبل كده':e2.message)}
+ if(e2){await sb.rpc('drop_orphan');await sb.auth.signOut();return aerr(/apt/i.test(e2.message)?'شقة رقم '+apt+' مسجلة بالفعل على ساكن آخر':/duplicate/i.test(e2.message)?'الرقم ده مسجل قبل كده':e2.message)}
  boot();
 }
 async function logout(){await sb.auth.signOut();S={};authView('in')}
@@ -209,40 +261,50 @@ async function boot(){
  if(!session)return authView('in');
  const me=await q(sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle());
  if(!me){await sb.auth.signOut();return authView('reg')}
- S.me=me;S.staff=me.role!=='resident';S.admin=me.role==='admin';
- await load();shell();
+ S.urls=S.urls||{};S.me=me;S.staff=me.role!=='resident';S.admin=me.role==='admin';
+ await load();shell();if(!answered())setTimeout(dailyModal,700);
 }
 async function load(){
- const[pr,po,ex,pa,pl,vo,no]=await Promise.all([
+ const[pr,po,ex,pa,pl,vo,no,rp,da,ms]=await Promise.all([
   q(sb.from('profiles').select('*').order('floor').order('apt')),
   q(sb.from('posts').select('*').order('created_at',{ascending:false})),
   q(sb.from('expenses').select('*').order('spent_on',{ascending:false})),
   q(sb.from('payments').select('*').order('paid_on',{ascending:false}).order('id',{ascending:false})),
   q(sb.from('plans').select('*').order('id')),
   q(sb.from('votes').select('*')),
-  q(sb.from('notifications').select('*').eq('read',false).order('created_at',{ascending:false}))]);
- Object.assign(S,{pr,po,ex,pa,pl,vo,no});
+  q(sb.from('notifications').select('*').eq('read',false).order('created_at',{ascending:false})),
+  q(sb.from('reports').select('*').order('created_at',{ascending:false})),
+  q(sb.from('daily_answers').select('*').gte('day',daysAgo(60)).order('day',{ascending:false})),
+  q(sb.from('messages').select('*').order('created_at',{ascending:false}))]);
+ Object.assign(S,{pr,po,ex,pa,pl,vo,no,rp,da,ms});
  const mine=vo.filter(v=>v.user_id===S.me.id).sort((a,b)=>a.rank-b.rank).map(v=>v.plan_id);
- const rest=pl.filter(p=>!p.fixed&&!mine.includes(p.id)).map(p=>p.id);
- order=[...mine,...rest];
+ pick=mine;
+ await sign();
 }
 async function reload(){await load();render()}
 
 /* ---------- الهيكل ---------- */
-const TABS=[['home','الرئيسية','🏠'],['map','الخريطة','🏢'],['fund','الصندوق','💰'],['exp','المصاريف','🧾'],['plans','خطط 2027','🗳️'],['users','السكان','👥']];
+const TABS=[['home','الرئيسية','🏠'],['map','الخريطة','🏢'],['fund','الصندوق','💰'],['exp','المصاريف','🧾'],['plans','خطط 2027','🗳️'],['rep','البلاغات','📣'],['poll','استطلاع اليوم','📊','s'],['users','السكان','👥'],['msgs','الرسائل','💬']];
+const MOBILE=[['home','الرئيسية','🏠'],['map','الخريطة','🏢'],['fund','الصندوق','💰'],['rep','البلاغات','📣'],['more','المزيد','☰']];
+const MORE=['exp','plans','users','poll'];
+const bdg=t=>['msgs','rep'].includes(t)?`<i class="bd" data-bd="${t}"></i>`:'';
 function go(t){tab=t;render()}
 function shell(){
- const nav=TABS.map(t=>`<button data-t="${t[0]}" onclick="go('${t[0]}')"><span class="ic">${t[2]}</span><em>${t[1]}</em></button>`).join('');
- $('app').innerHTML=`<div class="layout"><aside class="side"><div class="brand"><span class="ic">🏙️</span>برج الكوثر</div><nav class="nav">${nav}</nav>
+ const btn=t=>`<button data-t="${t[0]}" onclick="go('${t[0]}')"><span class="ic">${t[2]}</span><em>${t[1]}</em>${bdg(t[0])}</button>`;
+ $('app').innerHTML=`<div class="layout"><aside class="side"><div class="brand"><span class="ic">🏙️</span>برج الكوثر</div><nav class="nav">${TABS.filter(t=>!t[3]||S.staff).map(btn).join('')}</nav>
  <div class="me"><div class="av ${S.me.gender==='female'?'f':''}">${esc(S.me.name[0])}</div><div><b>${esc(S.me.name.split(' ').slice(0,2).join(' '))}</b><div class="mut">${RL[S.me.role]}</div></div></div><button class="btn ghost" onclick="logout()">خروج</button></aside>
- <div class="content"><header><b><span class="ic">🏙️</span> برج الكوثر</b><button onclick="logout()">خروج</button></header><main id="main" class="view"></main></div>
- <nav class="tabs">${nav}</nav></div>`;
+ <div class="content"><header><b><span class="ic">🏙️</span> برج الكوثر</b><div class="row"><button class="mbtn" onclick="go('msgs')">💬<i class="bd" data-bd="msgs"></i></button><button onclick="logout()">خروج</button></div></header><main id="main" class="view"></main></div>
+ <nav class="tabs">${MOBILE.map(btn).join('')}</nav></div>`;
  render();
 }
+function updBadges(){
+ const c={msgs:S.ms.filter(m=>m.to_user===S.me.id&&!m.read).length,rep:S.staff?S.rp.filter(r=>r.status==='open').length:0};
+ document.querySelectorAll('[data-bd]').forEach(e=>{const n=c[e.dataset.bd]||0;e.textContent=n;e.style.display=n?'block':'none'});
+}
 function render(){
- document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
- const m=$('main');m.innerHTML=({home:vHome,map:vMap,fund:vFund,exp:vExp,plans:vPlans,users:vUsers})[tab]();
- window.scrollTo(0,0);
+ document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tab||(b.dataset.t==='more'&&MORE.includes(tab))));
+ $('main').innerHTML=({home:vHome,map:vMap,fund:vFund,exp:vExp,plans:vPlans,users:vUsers,rep:vRep,poll:vPoll,msgs:vMsgs,more:vMore})[tab]();
+ updBadges();window.scrollTo(0,0);
 }
 const fundIn=()=>S.pa.reduce((a,p)=>a+ +p.amount,0), spent=()=>S.ex.reduce((a,p)=>a+ +p.amount,0), bal=()=>fundIn()-spent();
 const byId=id=>S.pr.find(p=>p.id===id);
@@ -259,6 +321,7 @@ function vHome(){
  const staffList=S.staff?`<h2><span><span class="ic">📌</span> إدارة المنشورات</span><button class="btn sm" onclick="postForm()">+ منشور</button></h2><div class="cols">`+
   S.po.map(p=>`<div class="box row sp"><span>${esc(p.title)}</span><span class="row"><button class="btn sm ghost" onclick="postForm(${p.id})">تعديل</button><button class="btn sm red" onclick="del('posts',${p.id})">حذف</button></span></div>`).join('')+'</div>':'';
  return `<div class="hero"><small>أهلاً بيك في برج الكوثر</small><div class="hello">${g} يا ${ti} ${esc(m.name.split(' ')[0])} <span class="ic wave">👋</span></div></div>
+ ${pollCard()}
  ${S.no.map(n=>`<div class="note"><span>${esc(n.body)}</span><button class="btn sm" onclick="readNote(${n.id})">تمام</button></div>`).join('')}
  <div class="stats"><div><b>${money(fundIn())}</b>إجمالي الصندوق</div><div><b>${money(spent())}</b>المصاريف</div><div><b>${money(bal())}</b>المتبقي</div></div>
  <h2><span><span class="ic">📰</span> آخر الأخبار</span></h2>${t}${staffList}`;
@@ -302,11 +365,12 @@ function payForm(){
 function vExp(){
  return `<h2><span><span class="ic">🧾</span> مصاريف الصيانة</span>${S.staff?'<button class="btn sm" onclick="expForm()">+ مصروف</button>':''}</h2>
  <div class="stats"><div><b>${money(spent())}</b>إجمالي المصاريف</div><div><b>${S.ex.length}</b>عدد البنود</div><div><b>${money(bal())}</b>رصيد الصندوق</div></div>
- <div class="box">${S.ex.length?`<table>${S.ex.map(e=>`<tr><td><b>${esc(e.title)}</b><div class="mut">${dt(e.spent_on)} ${esc(e.note)}</div></td><td>${money(e.amount)}</td>${S.staff?`<td><button class="btn sm red" onclick="del('expenses',${e.id})">حذف</button></td>`:''}</tr>`).join('')}</table>`:'<span class="mut">لا توجد مصاريف مسجلة.</span>'}</div>`;
+ <div class="box">${S.ex.length?`<table>${S.ex.map(e=>`<tr><td><b>${esc(e.title)}</b><div class="mut">${dt(e.spent_on)} ${esc(e.note)}</div>${thumbs(e.photos)}</td><td>${money(e.amount)}</td>${S.staff?`<td><button class="btn sm red" onclick="delRow('expenses',${e.id})">حذف</button></td>`:''}</tr>`).join('')}</table>`:'<span class="mut">لا توجد مصاريف مسجلة.</span>'}</div>`;
 }
 function expForm(){
- ask('مصروف جديد',[{k:'title',l:'البند'},{k:'amount',l:'المبلغ (جنيه)',t:'number'},{k:'spent_on',l:'التاريخ',t:'date',v:new Date().toISOString().slice(0,10)},{k:'note',l:'ملاحظة'}],async o=>{
+ ask('مصروف جديد',[{k:'title',l:'البند'},{k:'amount',l:'المبلغ (جنيه)',t:'number'},{k:'spent_on',l:'التاريخ',t:'date',v:new Date().toISOString().slice(0,10)},{k:'note',l:'ملاحظة'},{k:'files',l:'صورة الفاتورة (حتى 3 صور)',t:'files'}],async o=>{
   o.amount=+fd(o.amount);if(!o.title.trim()||!(o.amount>=0))throw Error('اكمل البيانات');
+  const files=o.files;delete o.files;o.photos=await upload('invoices',files,'inv');
   await q(sb.from('expenses').insert(o));await reload()});
 }
 
@@ -318,9 +382,7 @@ function ranked(){
 function vPlans(){
  const voters=new Set(S.vo.map(v=>v.user_id)).size,list=ranked();let rem=Math.max(0,bal());
  const mv=S.vo.some(v=>v.user_id===S.me.id);
- const vote=`<div class="box"><b>رتّب الأولويات: إيه الأول؟</b><div class="mut">كل ساكن بيرتّب البنود مرة واحدة (البند الأول استكمالي وثابت). ${mv?'انت صوّت قبل كده، تقدر تعدّل.':'لسه ماصوّتش.'}</div>
- ${order.map((id,i)=>`<div class="ord"><b>${i+1}</b><span>${esc(S.pl.find(p=>p.id===id).title)}</span><button class="btn sm ghost" ${i?'':'disabled'} onclick="mv(${i},-1)">▲</button><button class="btn sm ghost" ${i<order.length-1?'':'disabled'} onclick="mv(${i},1)">▼</button></div>`).join('')}
- <button class="btn" style="margin-top:10px" onclick="saveVotes()">حفظ ترتيبي</button></div>`;
+ const vote=`<div class="box" id="votebox">${voteBox()}</div>`;
  const cards=list.map((p,i)=>{
   const al=p.amount>0?Math.min(rem,+p.amount):0;rem-=al;const pc=p.amount>0?Math.round(al/p.amount*100):0;
   return `<div class="box"><div class="row sp"><b>${i+1}. ${esc(p.title)}</b>${S.staff?`<button class="btn sm ghost" onclick="planForm(${p.id})">تعديل</button>`:''}</div>
@@ -330,8 +392,19 @@ function vPlans(){
  return `<h2><span><span class="ic">🗳️</span> خطط 2027</span><span class="mut">${voters} صوّتوا</span></h2>${vote}<h2><span><span class="ic">📊</span> الترتيب الحالي</span></h2>
  <div class="mut" style="margin-bottom:8px">الصندوق بيتوزع على البنود بالترتيب ده، لما بند يكمل بينتقل للي بعده.</div><div class="cols">${cards}</div>`;
 }
-function mv(i,d){const j=i+d;[order[i],order[j]]=[order[j],order[i]];render()}
-async function saveVotes(){try{await q(sb.rpc('save_votes',{ids:order}));toast('تم حفظ ترتيبك');await reload()}catch(e){toast(e.message)}}
+function voteBox(){
+ const mv=S.vo.some(v=>v.user_id===S.me.id),items=S.pl.filter(p=>!p.fixed);
+ return `<b style="font-size:20px">إيه اللي تحب نبدأ بيه؟</b>
+ <div class="mut" style="font-size:16px;margin:2px 0 10px">اضغط على أول حاجة عايزها تتعمل، وبعدين التانية، وهكذا. لو غيرت رأيك اضغط على البند تاني يتلغي. (البند الأول استكمالي وثابت.) ${mv?'<b>انت صوّتّ قبل كده، وتقدر تغيّر.</b>':''}</div>
+ ${items.map(p=>{const n=pick.indexOf(p.id)+1;return `<button class="pick ${n?'on':''}" onclick="pickPlan(${p.id})"><span class="pn">${n||''}</span><span><b>${esc(p.title)}</b></span></button>`}).join('')}
+ <div class="row" style="margin-top:12px"><button class="btn big" onclick="saveVotes()">حفظ اختياري (${pick.length} من ${items.length})</button>${pick.length?'<button class="btn ghost big" onclick="pick=[];refreshVote()">مسح</button>':''}</div>`;
+}
+function refreshVote(){$('votebox').innerHTML=voteBox()}
+function pickPlan(id){const i=pick.indexOf(id);if(i>=0)pick.splice(i,1);else pick.push(id);refreshVote()}
+async function saveVotes(){
+ if(!pick.length)return toast('اختار بند واحد على الأقل');
+ try{await q(sb.rpc('save_votes',{ids:pick}));toast('تم حفظ اختيارك، شكراً لك');await load();const y=scrollY;render();scrollTo(0,y)}catch(e){toast(e.message)}
+}
 function planForm(id){
  const p=S.pl.find(x=>x.id===id);
  ask('تعديل: '+p.title,[{k:'agreed_date',l:'تاريخ التنفيذ المتفق عليه',t:'date',v:p.agreed_date},{k:'amount',l:'المبلغ المبدئي (جنيه)',t:'number',v:p.amount}],async o=>{
@@ -359,28 +432,141 @@ async function setRole(id,role){
 }
 function addUserForm(){
  ask('إضافة ساكن جديد',[{k:'name',l:'الاسم بالعربي'},{k:'phone',l:'رقم الموبايل',t:'tel'},{k:'floor',l:'الدور',t:'select',o:FL,v:'1'},{k:'apt',l:'رقم الشقة'},{k:'gender',l:'الجنس',t:'select',o:GN},{k:'pin',l:'الرقم السري (4 أرقام) — لو سيبته فاضي هيكون آخر 4 أرقام من الموبايل'}],async o=>{
-  const name=o.name.trim().replace(/\s+/g,' '),phone=fd(o.phone),apt=fd(o.apt),pin=fd(o.pin)||phone.slice(-4);
+  const name=o.name.trim().replace(/\s+/g,' '),phone=fd(o.phone),apt=nApt(o.apt),pin=fd(o.pin)||phone.slice(-4);
   if(!/^[\u0600-\u06FF ]{3,}$/.test(name)||name.split(' ').length<2)throw Error('اكتب الاسم بالعربي (اسمين على الأقل)');
   if(!/^01[0125]\d{8}$/.test(phone))throw Error('رقم الموبايل غلط');
   if(!apt)throw Error('اكتب رقم الشقة');
   if(!/^\d{4}$/.test(pin))throw Error('الرقم السري 4 أرقام');
+  if((await sb.rpc('apt_taken',{a:apt})).data)throw Error('شقة رقم '+apt+' مسجلة بالفعل على ساكن آخر');
   const t=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'kwt-tmp'}});
   const{data,error}=await t.auth.signUp({email:mail(phone),password:pw(pin)});
   if(error)throw Error(/registered|exists/i.test(error.message)?'الرقم ده مسجل قبل كده':error.message);
   if(!data.session)throw Error('لازم تقفل Confirm email من إعدادات Supabase');
   const{error:e2}=await t.from('profiles').insert({id:data.user.id,name,phone,floor:+o.floor,apt,gender:o.gender});
-  if(e2)throw Error(e2.message);
+  if(e2){await t.rpc('drop_orphan');throw Error(/apt/i.test(e2.message)?'شقة رقم '+apt+' مسجلة بالفعل':e2.message)}
   await reload();alert('تمت إضافة '+name+'\nالدخول برقم الموبايل: '+phone+'\nالرقم السري: '+pin);
  });
 }
 function userForm(id){
  const u=byId(id);
  ask('تعديل بيانات ساكن',[{k:'name',l:'الاسم',v:u.name},{k:'floor',l:'الدور',t:'select',o:FL,v:String(u.floor)},{k:'apt',l:'الشقة',v:u.apt},{k:'gender',l:'الجنس',t:'select',o:GN,v:u.gender}],async o=>{
-  o.floor=+o.floor;o.apt=fd(o.apt);await q(sb.from('profiles').update(o).eq('id',id));await reload()});
+  o.floor=+o.floor;o.apt=nApt(o.apt);if((await sb.rpc('apt_taken',{a:o.apt,skip:id})).data)throw Error('شقة رقم '+o.apt+' مسجلة بالفعل على ساكن آخر');await q(sb.from('profiles').update(o).eq('id',id));await reload()});
 }
 async function delUser(id){
  if(!confirm('إزالة '+byId(id).name+' نهائيا؟ هتتمسح كل إيداعاته كمان.'))return;
  try{await q(sb.rpc('delete_user',{uid:id}));toast('تمت الإزالة');await reload()}catch(e){toast(e.message)}
+}
+
+/* ---------- البلاغات ---------- */
+const KIND={note:['ملاحظة','📝'],complaint:['شكوى','😠'],urgent:['بلاغ طارئ','🚨']};
+const ST={open:'جديد',working:'جاري العمل',done:'تم الحل'};
+let rf='all';
+function vRep(){
+ let list=S.rp;if(S.staff&&rf!=='all')list=list.filter(r=>r.status===rf);
+ const chips=S.staff?`<div class="chips">${[['all','الكل'],['open','جديد'],['working','جاري'],['done','تم']].map(c=>`<button class="chip ${rf===c[0]?'on':''}" onclick="rf='${c[0]}';render()">${c[1]}</button>`).join('')}</div>`:'<div class="mut" style="margin-bottom:10px">اللي بتكتبه هنا بيظهر لك ولإدارة البرج بس.</div>';
+ return `<h2><span><span class="ic">📣</span> ${S.staff?'البلاغات والشكاوى':'بلاغاتي وملاحظاتي'}</span></h2>
+ <button class="btn big" style="width:100%;margin-bottom:12px" onclick="repForm()">+ أضف ملاحظة أو شكوى أو بلاغ</button>${chips}
+ <div class="cols">${list.length?list.map(repCard).join(''):'<div class="box mut">لا يوجد شيء هنا.</div>'}</div>`;
+}
+const repliesOf=ref=>S.ms.filter(m=>m.ref===ref).sort((a,b)=>a.created_at<b.created_at?-1:1).map(m=>`<div class="reply"><b>${esc(m.from_name)}</b> <span class="mut">${tm(m.created_at)}</span><div style="white-space:pre-line">${esc(m.body)}</div></div>`).join('');
+function repCard(r){
+ const u=byId(r.user_id),k=KIND[r.kind];
+ return `<div class="box"><div class="row sp"><b>${k[1]} ${k[0]}</b><span class="tag st-${r.status}">${ST[r.status]}</span></div>
+ <div class="mut">${S.staff&&u?esc(u.name)+' · شقة '+esc(u.apt)+' · ':''}${tm(r.created_at)}</div>
+ <div style="white-space:pre-line;margin-top:4px">${esc(r.body)}</div>${thumbs(r.photos)}${repliesOf('report:'+r.id)}
+ ${S.staff?`<div class="row" style="margin-top:8px"><button class="btn sm" onclick="replyForm('report',${r.id})">رد</button>
+ <select class="sel" onchange="setStatus(${r.id},this.value)">${Object.entries(ST).map(([v,l])=>`<option value="${v}" ${r.status===v?'selected':''}>${l}</option>`).join('')}</select>
+ <button class="btn sm red" onclick="delRow('reports',${r.id})">حذف</button></div>`:''}</div>`;
+}
+function repForm(){
+ ask('بلاغ أو ملاحظة جديدة',[{k:'kind',l:'النوع',t:'select',o:Object.entries(KIND).map(([v,x])=>[v,x[1]+' '+x[0]]),v:'note'},{k:'body',l:'اكتب هنا',t:'area'},{k:'files',l:'صور (اختياري، حتى 3)',t:'files'}],async o=>{
+  if(!o.body.trim())throw Error('اكتب الملاحظة');
+  const photos=await upload('reports',o.files,S.me.id);
+  await q(sb.from('reports').insert({user_id:S.me.id,kind:o.kind,body:o.body.trim(),photos}));await reload();toast('وصلت للإدارة، شكراً لك');
+ });
+}
+async function setStatus(id,status){try{await q(sb.from('reports').update({status}).eq('id',id));await reload()}catch(e){toast(e.message)}}
+function replyForm(kind,id){
+ const row=(kind==='report'?S.rp:S.da).find(x=>x.id===id),f=[{k:'body',l:'الرد',t:'area'}];
+ if(kind==='report')f.push({k:'st',l:'حالة البلاغ',t:'select',o:Object.entries(ST),v:row.status==='open'?'working':row.status});
+ ask('رد على '+byId(row.user_id).name,f,async o=>{
+  if(!o.body.trim())throw Error('اكتب الرد');
+  await q(sb.from('messages').insert({to_user:row.user_id,from_name:S.me.name,body:o.body.trim(),ref:kind+':'+id}));
+  if(kind==='report')await q(sb.from('reports').update({status:o.st}).eq('id',id));
+  await reload();toast('تم إرسال الرد');
+ });
+}
+async function delRow(table,id){
+ const key={expenses:'ex',reports:'rp',daily_answers:'da'}[table],row=S[key].find(x=>x.id===id);
+ if(!confirm('متأكد من الحذف؟'))return;
+ try{await q(sb.from(table).delete().eq('id',id));
+  if(row&&row.photos&&row.photos.length)await sb.storage.from(table==='expenses'?'invoices':'reports').remove(row.photos);
+  await reload()}catch(e){toast(e.message)}
+}
+
+/* ---------- الرسائل ---------- */
+function vMsgs(){
+ const mine=S.ms.filter(m=>m.to_user===S.me.id);
+ setTimeout(markRead,1500);
+ const ctx=m=>{if(!m.ref)return '';const[k,i]=m.ref.split(':'),r=(k==='report'?S.rp:S.da).find(x=>x.id==i);
+  return `<div class="mut">ردًا على: ${r?esc((k==='report'?r.body:'إجابتك على أسئلة '+dt(r.day)).slice(0,60)):'(تم حذفه)'}</div>`};
+ return `<h2><span><span class="ic">💬</span> الرسائل</span></h2><div class="cols">${mine.length?mine.map(m=>`<div class="box ${m.read?'':'unread'}"><div class="row sp"><b>${esc(m.from_name||'إدارة البرج')}</b><span class="mut">${tm(m.created_at)}</span></div>${ctx(m)}<div style="white-space:pre-line;margin-top:4px">${esc(m.body)}</div></div>`).join(''):'<div class="box mut">مفيش رسائل لحد دلوقتي. أي رد من إدارة البرج هيظهر هنا.</div>'}</div>`;
+}
+async function markRead(){
+ if(tab!=='msgs'||!S.ms.some(m=>m.to_user===S.me.id&&!m.read))return;
+ try{await q(sb.from('messages').update({read:true}).eq('to_user',S.me.id).eq('read',false));S.ms.forEach(m=>{if(m.to_user===S.me.id)m.read=true});updBadges()}catch(e){}
+}
+function vMore(){
+ const it=[['plans','خطط 2027','🗳️'],['exp','المصاريف','🧾'],['users','السكان','👥'],...(S.staff?[['poll','استطلاع اليوم','📊']]:[])];
+ return `<h2><span><span class="ic">☰</span> المزيد</span></h2><div class="tiles">${it.map(t=>`<button class="tile" onclick="go('${t[0]}')"><span class="ic">${t[2]}</span>${t[1]}</button>`).join('')}</div>`;
+}
+
+/* ---------- أسئلة اليوم ---------- */
+const DQ=[['elevator','هل قابلت أي مشكلة اليوم أثناء استخدام الأسانسير؟','الأسانسير','🛗'],
+ ['water','هل يوجد أي مشكلة بخصوص المياه وقوة رفعها ووصولها لآخر دور؟ (المواتير)','المياه والمواتير','🚰'],
+ ['guard','هل يوجد أي تعليق على الحارس؟','الحارس','👷'],
+ ['trash','هل لاحظت حشرات أو أكياس قمامة أو مخلفات في طريقك للخروج أو الدخول اليوم؟','النظافة والحشرات','🧹']];
+let dq={};
+function pollCard(){
+ return answered()?'<div class="box mut">✅ شكراً، سجّلنا إجابتك على أسئلة اليوم.</div>'
+ :'<div class="box row sp"><div><b>📋 أسئلة اليوم</b><div class="mut">دقيقة واحدة تفيد إدارة البرج.</div></div><button class="btn" onclick="dailyModal()">جاوب الآن</button></div>';
+}
+function dailyModal(){
+ dq={};
+ $('modal').innerHTML=`<div class="ov"><div class="dlg"><h3>📋 أسئلة اليوم</h3><div class="mut" style="font-size:15px">إجاباتك بتوصل لإدارة البرج، وأي رد بيوصلك في الرسائل.</div>
+ ${DQ.map(d=>`<div class="dq"><div style="font-weight:700;font-size:17px">${d[3]} ${d[1]}</div><div class="row" style="margin:6px 0;flex-wrap:nowrap"><button class="yn" id="dq_${d[0]}_0" onclick="dqSet('${d[0]}',0)">لا</button><button class="yn" id="dq_${d[0]}_1" onclick="dqSet('${d[0]}',1)">نعم</button></div><textarea id="dqn_${d[0]}" rows="2" placeholder="اكتب التفاصيل (اختياري)" style="display:none"></textarea></div>`).join('')}
+ <div class="dq"><div style="font-weight:700;font-size:17px">✍️ ملاحظات أخرى</div><textarea id="dq_notes" rows="3" placeholder="اكتب أي ملاحظة (اختياري)"></textarea><label>صور (اختياري، حتى 3)<input id="dq_files" type="file" accept="image/*" multiple></label></div>
+ <div class="err" id="dq_err"></div><div class="row"><button class="btn big" id="dq_ok" onclick="dqSubmit()">إرسال للإدارة</button><button class="btn ghost big" onclick="closeM()">لاحقاً</button></div></div></div>`;
+}
+function dqSet(k,v){dq[k]=v;$('dq_'+k+'_0').classList.toggle('on',v===0);$('dq_'+k+'_1').classList.toggle('on',v===1);$('dqn_'+k).style.display=v?'':'none'}
+async function dqSubmit(){
+ if(DQ.some(d=>dq[d[0]]===undefined))return $('dq_err').textContent='جاوب على الأسئلة الأربعة (لا / نعم)';
+ const b=$('dq_ok');b.disabled=true;b.textContent='جارٍ الإرسال…';
+ try{
+  const row={user_id:S.me.id,day:today(),notes:$('dq_notes').value.trim()||null,photos:await upload('reports',[...$('dq_files').files].slice(0,3),S.me.id)};
+  DQ.forEach(d=>{row[d[0]]=!!dq[d[0]];row[d[0]+'_note']=dq[d[0]]?($('dqn_'+d[0]).value.trim()||null):null});
+  await q(sb.from('daily_answers').insert(row));closeM();toast('وصلت إجاباتك، شكراً لك');await reload();
+ }catch(e){b.disabled=false;b.textContent='إرسال للإدارة';$('dq_err').textContent=e.code==='23505'?'سجّلنا إجابتك النهارده قبل كده':e.message}
+}
+let pd=null;
+function vPoll(){
+ pd=pd||today();
+ const day=S.da.filter(a=>a.day===pd),n=day.length,tot=S.pr.length,pc=tot?Math.round(n/tot*100):0;
+ const bars=DQ.map(d=>{const y=day.filter(a=>a[d[0]]).length,p=n?Math.round(y/n*100):0;
+  return `<div class="box"><b>${d[3]} ${d[2]}</b><div class="bar"><i style="width:${p}%"></i></div><div class="mut">فيه مشكلة عند ${y} من ${n} (${p}%)</div></div>`}).join('');
+ const det=day.filter(a=>DQ.some(d=>a[d[0]])||a.notes||(a.photos||[]).length).map(a=>{const u=byId(a.user_id);
+  return `<div class="box"><b>${u?esc(u.name)+' · شقة '+esc(u.apt):''}</b>
+  ${DQ.filter(d=>a[d[0]]).map(d=>`<div>${d[3]} <b>${d[2]}:</b> ${esc(a[d[0]+'_note'])||'<span class="mut">بدون تفاصيل</span>'}</div>`).join('')}
+  ${a.notes?`<div>✍️ ${esc(a.notes)}</div>`:''}${thumbs(a.photos)}${repliesOf('daily:'+a.id)}
+  <div class="row" style="margin-top:8px"><button class="btn sm" onclick="replyForm('daily',${a.id})">رد</button><button class="btn sm red" onclick="delRow('daily_answers',${a.id})">حذف</button></div></div>`}).join('');
+ const miss=S.pr.filter(u=>!day.some(a=>a.user_id===u.id));
+ const trend=[...Array(7)].map((_,i)=>{const d=daysAgo(i),x=S.da.filter(a=>a.day===d);return `<tr><td>${dt(d)}</td><td>${x.length}</td>${DQ.map(q=>`<td>${x.filter(a=>a[q[0]]).length}</td>`).join('')}</tr>`}).join('');
+ return `<h2><span><span class="ic">📊</span> استطلاع اليوم</span><input type="date" value="${pd}" max="${today()}" style="width:auto;margin:0" onchange="pd=this.value||today();render()"></h2>
+ <div class="box"><b>الاستجابة: ${n} من ${tot} ساكن (${pc}%)</b><div class="bar"><i style="width:${pc}%"></i></div>
+ ${miss.length?`<details><summary class="mut">اللي لسه ماجاوبوش (${miss.length})</summary><div class="mut">${miss.map(u=>esc(u.name.split(' ')[0])+' (شقة '+esc(u.apt)+')').join('، ')}</div></details>`:''}</div>
+ <div class="cols">${bars}</div>
+ <h2><span><span class="ic">🔎</span> التفاصيل</span></h2><div class="cols">${det||'<div class="box mut">لا توجد مشاكل أو ملاحظات في هذا اليوم.</div>'}</div>
+ <h2><span><span class="ic">📅</span> آخر 7 أيام</span></h2><div class="box" style="overflow:auto"><table><tr><th>اليوم</th><th>ردّوا</th>${DQ.map(d=>`<th>${d[3]}</th>`).join('')}</tr>${trend}</table><div class="mut">الأرقام = عدد اللي بلّغوا عن مشكلة في كل بند.</div></div>`;
 }
 
 /* ---------- أدوات عامة ---------- */
@@ -392,10 +578,12 @@ function closeM(){$('modal').innerHTML=''}
 function ask(title,fields,cb){
  const inp=f=>f.t==='select'?`<select id="f_${f.k}">${f.o.map(o=>`<option value="${esc(o[0])}" ${o[0]==f.v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`
   :f.t==='area'?`<textarea id="f_${f.k}" rows="4">${esc(f.v)}</textarea>`
+  :f.t==='files'?`<input id="f_${f.k}" type="file" accept="image/*" multiple>`
   :`<input id="f_${f.k}" type="${f.t==='number'?'text':f.t||'text'}" ${f.t==='number'?'inputmode="decimal"':''} value="${esc(f.v)}">`;
  $('modal').innerHTML=`<div class="ov"><form class="dlg" onsubmit="return false"><h3>${esc(title)}</h3>${fields.map(f=>`<label>${f.l}${inp(f)}</label>`).join('')}
  <div class="row" style="margin-top:12px"><button class="btn" id="okb">حفظ</button><button type="button" class="btn ghost" onclick="closeM()">إلغاء</button></div></form></div>`;
- $('okb').onclick=async()=>{const o={};fields.forEach(f=>o[f.k]=$('f_'+f.k).value);try{await cb(o);closeM()}catch(e){toast(e.message||'حصل خطأ')}};
+ $('okb').onclick=async()=>{const o={},b=$('okb');fields.forEach(f=>o[f.k]=f.t==='files'?[...$('f_'+f.k).files].slice(0,3):$('f_'+f.k).value);
+  b.disabled=true;b.textContent='جارٍ الحفظ…';try{await cb(o);closeM()}catch(e){b.disabled=false;b.textContent='حفظ';toast(e.message||'حصل خطأ')}};
 }
 boot();
 </script>
